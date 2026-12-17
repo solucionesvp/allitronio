@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, CalendarDays, Landmark, Loader2, LogOut, Mail, Wallet } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Landmark, Loader2, LogOut, Mail, Megaphone, Wallet } from "lucide-react";
 import { pesos } from "@/lib/cobros/calculos";
 import { fechaYmd } from "@/lib/cobros/formato";
 import { AlliEscena } from "@/components/propuestas/AlliEscena";
@@ -33,10 +33,13 @@ interface ResumenCobros {
   pendientes: { id: string; folio: string; cliente: string; saldo: number; estado_pago: string; vence: string | null }[];
 }
 
-const MODULOS: { id: string; titulo: string; texto: string; href?: string; icono: React.ReactNode; nota?: string }[] = [
+// externo: herramienta en otro subdominio (servidor propio). Abre en pestaña
+// nueva y tiene su propio acceso; no pasa por la sesión de /interno.
+const MODULOS: { id: string; titulo: string; texto: string; href?: string; externo?: boolean; icono: React.ReactNode; nota?: string }[] = [
   { id: "reuniones", titulo: "Reuniones", texto: "Agenda, nuevas reuniones, productos, horarios y bloqueos.", href: "/interno/reuniones", icono: <CalendarDays className="h-7 w-7" /> },
   { id: "cobros", titulo: "Cobros", texto: "Comprobantes, abonos y saldos de cada cliente, ligados a sus citas.", href: "/interno/cobros", icono: <Wallet className="h-7 w-7" /> },
   { id: "finanzas", titulo: "Finanzas", texto: "Control financiero del negocio.", href: "/interno/finanzas", icono: <Landmark className="h-7 w-7" />, nota: "Por ahora tiene su propio acceso" },
+  { id: "redes", titulo: "Redes · Postiz", texto: "Programación de publicaciones de todos los clientes en Facebook, Instagram y más.", href: "https://postiz.allitron.io", externo: true, icono: <Megaphone className="h-7 w-7" />, nota: "Servidor propio · acceso aparte" },
   { id: "newsletter", titulo: "Newsletter", texto: "Correos a clientes y seguimiento.", icono: <Mail className="h-7 w-7" />, nota: "Próximamente" },
 ];
 
@@ -193,6 +196,10 @@ export default function HubInterno() {
                 {m.nota && <span className="mt-3 inline-block rounded-full bg-[#101820]/[0.07] px-3 py-1 font-body text-[0.85rem] font-semibold text-secondary">{m.nota}</span>}
               </>
             );
+            const clases = "neu neu-hover group flex min-h-[200px] flex-col rounded-[26px] p-6 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-allitron-orange";
+            if (m.href && m.externo) {
+              return <a key={m.id} href={m.href} target="_blank" rel="noopener noreferrer" className={clases}>{dentro}</a>;
+            }
             return m.href ? (
               <Link key={m.id} href={m.href} className="neu neu-hover group flex min-h-[200px] flex-col rounded-[26px] p-6 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-allitron-orange">{dentro}</Link>
             ) : (
