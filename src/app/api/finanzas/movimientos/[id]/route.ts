@@ -7,7 +7,7 @@ import { registrarAuditoria } from "@/lib/finanzasAudit";
 // Solo admin (Lups / Alejandro). Miki no puede modificar ni borrar nada.
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
-  const role = getFinanzasRole(req);
+  const role = (await getFinanzasRole(req));
   if (role !== "admin") return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
 
   const supabase = getFinanzasSupabase();
@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
   await registrarAuditoria(supabase, {
-    persona: getFinanzasPersona(req),
+    persona: (await getFinanzasPersona(req)),
     accion: "editar",
     entidad: "movimiento",
     entidad_id: id,
@@ -51,7 +51,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 }
 
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
-  const role = getFinanzasRole(req);
+  const role = (await getFinanzasRole(req));
   if (role !== "admin") return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
 
   const supabase = getFinanzasSupabase();
@@ -65,7 +65,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
   await registrarAuditoria(supabase, {
-    persona: getFinanzasPersona(req),
+    persona: (await getFinanzasPersona(req)),
     accion: "eliminar",
     entidad: "movimiento",
     entidad_id: id,

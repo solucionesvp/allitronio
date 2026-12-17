@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getFinanzasSupabase } from "@/lib/supabaseFinanzas";
-import { getClientIp } from "@/lib/finanzasAuth";
+import { getClientIp, FINANZAS_COOKIE, FINANZAS_PROPOSITO } from "@/lib/finanzasAuth";
+import { firmarValor } from "@/lib/cookieFirmada";
+import { comparaSeguro } from "@/lib/reuniones/tokens";
 import { checkRateLimit, registerFailedAttempt, resetAttempts } from "@/lib/finanzasRateLimit";
 
 // ── /api/finanzas/auth — valida el código y pone la cookie de sesión ───────
@@ -46,7 +48,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { code } = body;
-  const match = code ? CODES.find((c) => c.code === code) : undefined;
+  const match = code ? CODES.find((c) => comparaSeguro(code, c.code as string)) : undefined;
 
   if (!match) {
     await registerFailedAttempt(supabase, ip);
@@ -54,6 +56,10 @@ export async function POST(req: NextRequest) {
   }
 
   await resetAttempts(supabase, ip);
+
+  // Cookie FIRMADA "<rol>:<persona>": ya no se puede escribir a mano.
+  const firmada = await firmarValor(FINANZAS_PROPOSITO, `${match.role}:${match.persona}`, 30);
+  if (!firmada) return NextResponse.json({ ok: false, error: "not_configured" }, { status: 503 });
 
   const res = NextResponse.json({ ok: true, role: match.role });
   const cookieOpts = {
@@ -63,7 +69,8 @@ export async function POST(req: NextRequest) {
     maxAge: 60 * 60 * 24 * 30, // 30 días
     path: "/",
   };
-  res.cookies.set("finanzas_session", match.role, cookieOpts);
-  res.cookies.set("finanzas_persona", match.persona, cookieOpts);
+  res.cookies.set(FINANZAS_COOKIE, firmada, cookieOpts);
+  // La persona ya va dentro de la cookie firmada; se borra la cookie vieja.
+  res.cookies.set("finanzas_persona", "", { ...cookieOpts, maxAge: 0 });
   return res;
 }

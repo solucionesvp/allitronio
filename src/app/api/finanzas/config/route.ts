@@ -6,7 +6,7 @@ import { registrarAuditoria } from "@/lib/finanzasAudit";
 // ── /api/finanzas/config — tipo de cambio y corte ───────────────────────────
 
 export async function GET(req: NextRequest) {
-  const role = getFinanzasRole(req);
+  const role = (await getFinanzasRole(req));
   if (!role) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
 
   const supabase = getFinanzasSupabase();
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const role = getFinanzasRole(req);
+  const role = (await getFinanzasRole(req));
   if (role !== "admin") return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
 
   const supabase = getFinanzasSupabase();
@@ -43,7 +43,7 @@ export async function PATCH(req: NextRequest) {
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
   await registrarAuditoria(supabase, {
-    persona: getFinanzasPersona(req),
+    persona: (await getFinanzasPersona(req)),
     accion: "cambiar_fx",
     entidad: "config",
     detalle: `tipo de cambio → ${body.tipo_cambio}`,

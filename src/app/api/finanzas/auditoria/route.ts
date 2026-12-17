@@ -7,7 +7,7 @@ import { getFinanzasRole } from "@/lib/finanzasAuth";
 // si eso cambia, basta con quitar esta restricción.
 
 export async function GET(req: NextRequest) {
-  const role = getFinanzasRole(req);
+  const role = (await getFinanzasRole(req));
   if (role !== "admin") return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
 
   const supabase = getFinanzasSupabase();

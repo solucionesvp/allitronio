@@ -8,7 +8,7 @@ import { registrarAuditoria } from "@/lib/finanzasAudit";
 // de temas a resolver con quien corresponda.
 
 export async function GET(req: NextRequest) {
-  const role = getFinanzasRole(req);
+  const role = (await getFinanzasRole(req));
   if (!role) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
 
   const supabase = getFinanzasSupabase();
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const role = getFinanzasRole(req);
+  const role = (await getFinanzasRole(req));
   if (role !== "admin") return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
 
   const supabase = getFinanzasSupabase();
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "missing_fields" }, { status: 400 });
   }
 
-  const persona = getFinanzasPersona(req);
+  const persona = (await getFinanzasPersona(req));
   const { data, error } = await supabase
     .from("finanzas_notas")
     .insert({

@@ -1,9 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { firmarValor } from "@/lib/cookieFirmada";
+import { comparaSeguro } from "@/lib/reuniones/tokens";
+import { getReunionesDb } from "@/lib/reuniones/db";
+import { ipDe } from "@/lib/reuniones/admin";
+import { intentosRecientes, limpiarIntentos, registrarIntento } from "@/lib/reuniones/limites";
+import { LOGIN_MAX_FALLIDOS, LOGIN_VENTANA_MIN } from "@/lib/reuniones/config";
 
 // ── /api/entregas/auth — valida el código y pone la cookie de sesión ───────
 // Los códigos NUNCA viven en el bundle del cliente: solo existen en el
 // servidor, vía variables de entorno. Sin ENTREGAS_CODE_* configurado en el
 // hosting, el acceso a esa ruta queda bloqueado (falla cerrado, no abierto).
+//
+// La cookie va FIRMADA (cookieFirmada, propósito "entregas:<scope>"): antes
+// guardaba "ok" en claro y cualquiera podía escribirla a mano. Además hay
+// límite de intentos por IP (misma tabla y reglas que el panel interno).
 
 const CODE_BY_SCOPE: Record<string, string | undefined> = {
   entregas_familia: process.env.ENTREGAS_CODE_FAMILIA,
@@ -39,12 +49,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "not_configured" }, { status: 503 });
   }
 
-  if (!code || code !== expected) {
+  // Límite de intentos por IP. Si la base no está disponible no se bloquea a
+  // nadie (las entregas no dependen de la base), pero el código sigue exigido.
+  const db = getReunionesDb();
+  const ip = ipDe(req);
+  if (db && (await intentosRecientes(db, ip, "entregas_fallido", LOGIN_VENTANA_MIN)) >= LOGIN_MAX_FALLIDOS) {
+    return NextResponse.json(
+      { ok: false, error: "too_many_attempts", retryAfterSeconds: LOGIN_VENTANA_MIN * 60 },
+      { status: 429 }
+    );
+  }
+
+  if (!code || !comparaSeguro(code, expected)) {
+    if (db) await registrarIntento(db, ip, "entregas_fallido");
     return NextResponse.json({ ok: false, error: "wrong_code" }, { status: 401 });
   }
 
+  const firmada = await firmarValor(`entregas:${scope}`, "ok", 30);
+  if (!firmada) return NextResponse.json({ ok: false, error: "not_configured" }, { status: 503 });
+  if (db) await limpiarIntentos(db, ip, "entregas_fallido");
+
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(scope, "ok", {
+  res.cookies.set(scope, firmada, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

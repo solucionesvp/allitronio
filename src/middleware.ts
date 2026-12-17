@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { COOKIE_SESION } from "@/lib/reuniones/config";
 import { verificarSesion } from "@/lib/reuniones/session";
+import { verificarValor } from "@/lib/cookieFirmada";
+import { FINANZAS_COOKIE, leerSesionFinanzas } from "@/lib/finanzasAuth";
 
 // ── Candado de /entregas y /interno — protección real, del lado del servidor
 // No es un truco de JS en el cliente: si no hay cookie válida, el servidor
@@ -21,8 +23,8 @@ const ENTREGAS_PROTECTED: { prefix: string; scope: EntregasScope }[] = [
 ];
 
 // ── /interno/finanzas — control financiero (no público, no indexado) ──────
-// La cookie "finanzas_session" guarda un ROL ("admin" | "viewer"), no solo
-// "ok" como /entregas: admin puede cargar/editar/eliminar movimientos,
+// La cookie "finanzas_session" guarda "<rol>:<persona>" FIRMADO (cookieFirmada).
+// admin puede cargar/editar/eliminar movimientos,
 // viewer (Miki) solo puede consultar. La restricción de escritura real se
 // aplica otra vez en cada API route — el middleware solo decide quién entra.
 const FINANZAS_ROLES = new Set(["admin", "viewer"]);
@@ -42,7 +44,8 @@ export async function middleware(req: NextRequest) {
 
   const entregasMatch = ENTREGAS_PROTECTED.find((p) => pathname.startsWith(p.prefix));
   if (entregasMatch) {
-    const authed = req.cookies.get(entregasMatch.scope)?.value === "ok";
+    // Cookie firmada: un "ok" escrito a mano ya no abre la entrega.
+    const authed = (await verificarValor(`entregas:${entregasMatch.scope}`, req.cookies.get(entregasMatch.scope)?.value)) === "ok";
     if (authed) return NextResponse.next();
 
     const url = req.nextUrl.clone();
@@ -67,8 +70,9 @@ export async function middleware(req: NextRequest) {
   }
 
   if (pathname.startsWith("/interno/finanzas")) {
-    const role = req.cookies.get("finanzas_session")?.value;
-    if (role && FINANZAS_ROLES.has(role)) return NextResponse.next();
+    // Cookie firmada "<rol>:<persona>": un "admin" escrito a mano ya no entra.
+    const sesion = await leerSesionFinanzas(req.cookies.get(FINANZAS_COOKIE)?.value);
+    if (sesion && FINANZAS_ROLES.has(sesion.role)) return NextResponse.next();
 
     const url = req.nextUrl.clone();
     url.pathname = "/interno/finanzas/acceso";

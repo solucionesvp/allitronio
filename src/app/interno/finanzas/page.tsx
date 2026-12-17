@@ -1,4 +1,6 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { FINANZAS_COOKIE, leerSesionFinanzas } from "@/lib/finanzasAuth";
 import { getFinanzasSupabase } from "@/lib/supabaseFinanzas";
 import FinanzasDashboard, {
   type Movimiento,
@@ -10,9 +12,11 @@ import FinanzasDashboard, {
 
 export default async function FinanzasPage() {
   const cookieStore = await cookies();
-  const role = (cookieStore.get("finanzas_session")?.value === "admin" ? "admin" : "viewer") as
-    | "admin"
-    | "viewer";
+  // Segunda revisión además del middleware: sin cookie firmada válida no se
+  // lee ningún dato (antes bastaba con que existiera la cookie).
+  const sesion = await leerSesionFinanzas(cookieStore.get(FINANZAS_COOKIE)?.value);
+  if (!sesion) redirect("/interno/finanzas/acceso?next=/interno/finanzas");
+  const role = sesion.role;
 
   const supabase = getFinanzasSupabase();
 
