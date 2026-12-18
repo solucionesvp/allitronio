@@ -30,4 +30,5 @@ export const MARCA = {
 } as const;
 
 export const COOKIE_SESION = "reuniones_session";
-export const SESION_DURACION_DIAS = 30;
+// Con segundo factor obligatorio, 7 días: después se vuelve a pedir contraseña + código.
+export const SESION_DURACION_DIAS = 7;

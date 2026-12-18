@@ -25,7 +25,7 @@ export default function PanelReuniones() {
     try {
       const res = await fetch("/api/reuniones/admin/datos", { cache: "no-store" });
       if (res.status === 401) {
-        router.replace("/interno/reuniones/acceso");
+        router.replace("/interno/login");
         return;
       }
       const j = await res.json();
@@ -54,14 +54,14 @@ export default function PanelReuniones() {
   }, [recargar]);
 
   useEffect(() => {
-    const alVencer = () => router.replace("/interno/reuniones/acceso");
+    const alVencer = () => router.replace("/interno/login");
     window.addEventListener("reuniones:sesion-vencida", alVencer);
     return () => window.removeEventListener("reuniones:sesion-vencida", alVencer);
   }, [router]);
 
   async function salir() {
-    await fetch("/api/reuniones/admin/auth", { method: "DELETE" });
-    router.replace("/interno/reuniones/acceso");
+    await fetch("/api/panel/auth", { method: "DELETE" });
+    router.replace("/interno/login");
   }
 
   if (error) {

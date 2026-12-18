@@ -38,7 +38,7 @@ interface ResumenCobros {
 const MODULOS: { id: string; titulo: string; texto: string; href?: string; externo?: boolean; icono: React.ReactNode; nota?: string }[] = [
   { id: "reuniones", titulo: "Reuniones", texto: "Agenda, nuevas reuniones, productos, horarios y bloqueos.", href: "/interno/reuniones", icono: <CalendarDays className="h-7 w-7" /> },
   { id: "cobros", titulo: "Cobros", texto: "Comprobantes, abonos y saldos de cada cliente, ligados a sus citas.", href: "/interno/cobros", icono: <Wallet className="h-7 w-7" /> },
-  { id: "finanzas", titulo: "Finanzas", texto: "Control financiero del negocio.", href: "/interno/finanzas", icono: <Landmark className="h-7 w-7" />, nota: "Por ahora tiene su propio acceso" },
+  { id: "finanzas", titulo: "Finanzas", texto: "Control financiero del negocio.", href: "/interno/finanzas", icono: <Landmark className="h-7 w-7" /> },
   { id: "redes", titulo: "Redes · Postiz", texto: "Programación de publicaciones de todos los clientes en Facebook, Instagram y más.", href: "https://postiz.allitron.io", externo: true, icono: <Megaphone className="h-7 w-7" />, nota: "Servidor propio · acceso aparte" },
   { id: "newsletter", titulo: "Newsletter", texto: "Correos a clientes y seguimiento.", icono: <Mail className="h-7 w-7" />, nota: "Próximamente" },
 ];
@@ -67,7 +67,7 @@ export default function HubInterno() {
     let vivo = true;
     fetch("/api/reuniones/admin/datos", { cache: "no-store" })
       .then(async (res) => {
-        if (res.status === 401) return router.replace("/interno/reuniones/acceso?next=/interno");
+        if (res.status === 401) return router.replace("/interno/login?next=/interno");
         const j = await res.json();
         if (!vivo) return;
         if (!j.ok) return setAviso("No pudimos leer la agenda ahora mismo. Los módulos siguen disponibles.");
@@ -88,8 +88,8 @@ export default function HubInterno() {
   }, [router]);
 
   async function salir() {
-    await fetch("/api/reuniones/admin/auth", { method: "DELETE" });
-    router.replace("/interno/reuniones/acceso");
+    await fetch("/api/panel/auth", { method: "DELETE" });
+    router.replace("/interno/login");
   }
 
   const saludo = r

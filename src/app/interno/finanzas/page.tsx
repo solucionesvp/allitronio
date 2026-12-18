@@ -15,7 +15,7 @@ export default async function FinanzasPage() {
   // Segunda revisión además del middleware: sin cookie firmada válida no se
   // lee ningún dato (antes bastaba con que existiera la cookie).
   const sesion = await leerSesionFinanzas(cookieStore.get(FINANZAS_COOKIE)?.value);
-  if (!sesion) redirect("/interno/finanzas/acceso?next=/interno/finanzas");
+  if (!sesion) redirect("/interno/login?next=/interno/finanzas");
   const role = sesion.role;
 
   const supabase = getFinanzasSupabase();
