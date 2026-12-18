@@ -33,13 +33,22 @@ interface ResumenCobros {
   pendientes: { id: string; folio: string; cliente: string; saldo: number; estado_pago: string; vence: string | null }[];
 }
 
+interface ResumenRedesHub {
+  hoy: { programadas: number; publicadas: number; fallidas: number };
+  prox7: number;
+  fallidasRecientes: unknown[];
+  alertas: string[];
+  canales: unknown[];
+}
+
 // externo: herramienta en otro subdominio (servidor propio). Abre en pestaña
 // nueva y tiene su propio acceso; no pasa por la sesión de /interno.
 const MODULOS: { id: string; titulo: string; texto: string; href?: string; externo?: boolean; icono: React.ReactNode; nota?: string }[] = [
   { id: "reuniones", titulo: "Reuniones", texto: "Agenda, nuevas reuniones, productos, horarios y bloqueos.", href: "/interno/reuniones", icono: <CalendarDays className="h-7 w-7" /> },
   { id: "cobros", titulo: "Cobros", texto: "Comprobantes, abonos y saldos de cada cliente, ligados a sus citas.", href: "/interno/cobros", icono: <Wallet className="h-7 w-7" /> },
   { id: "finanzas", titulo: "Finanzas", texto: "Control financiero del negocio.", href: "/interno/finanzas", icono: <Landmark className="h-7 w-7" /> },
-  { id: "redes", titulo: "Redes · Postiz", texto: "Programación de publicaciones de todos los clientes en Facebook, Instagram y más.", href: "https://postiz.allitron.io/auth/login", externo: true, icono: <Megaphone className="h-7 w-7" />, nota: "Servidor propio · acceso aparte" },
+  { id: "redes", titulo: "Redes", texto: "Lo que se publica hoy, lo programado, lo que falló y estadísticas por cliente.", href: "/interno/redes", icono: <Megaphone className="h-7 w-7" /> },
+  { id: "postiz", titulo: "Postiz", texto: "Crear y programar publicaciones en Facebook, Instagram y más.", href: "https://postiz.allitron.io/auth/login", externo: true, icono: <Megaphone className="h-7 w-7" />, nota: "Servidor propio · acceso aparte" },
   { id: "newsletter", titulo: "Newsletter", texto: "Correos a clientes y seguimiento.", icono: <Mail className="h-7 w-7" />, nota: "Próximamente" },
 ];
 
@@ -48,6 +57,21 @@ export default function HubInterno() {
   const [r, setR] = useState<Resumen | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [cb, setCb] = useState<ResumenCobros | "sin_esquema" | "error" | null>(null);
+  const [rd, setRd] = useState<ResumenRedesHub | "sin_config" | "error" | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    fetch("/api/redes/resumen", { cache: "no-store" })
+      .then(async (res) => {
+        const j = await res.json().catch(() => ({}));
+        if (!vivo) return;
+        setRd(j.ok ? (j as ResumenRedesHub) : j.error === "sin_config" ? "sin_config" : "error");
+      })
+      .catch(() => vivo && setRd("error"));
+    return () => {
+      vivo = false;
+    };
+  }, []);
 
   useEffect(() => {
     let vivo = true;
@@ -97,6 +121,11 @@ export default function HubInterno() {
       ? `Hola, ${r.persona}. Hoy tienes ${r.hoy} ${r.hoy === 1 ? "reunión pendiente" : "reuniones pendientes"}.${r.porMarcar > 0 ? ` Y ${r.porMarcar} por marcar como realizada o sin asistencia.` : ""}`
       : `Hola, ${r.persona}. Hoy no tienes reuniones pendientes.${r.porMarcar > 0 ? ` Eso sí, ${r.porMarcar} esperan que las marques como realizadas o sin asistencia.` : ""}`
     : "Hola, soy Alli. Aquí está todo el negocio en un solo lugar.";
+  const salenHoy = rd && typeof rd === "object" ? rd.hoy.programadas + rd.hoy.publicadas : 0;
+  const notaRedes =
+    rd && typeof rd === "object" && rd.canales.length > 0
+      ? ` En redes: ${salenHoy === 0 ? "hoy no sale nada" : `hoy ${salenHoy === 1 ? "sale 1 publicación" : `salen ${salenHoy} publicaciones`}`}${rd.fallidasRecientes.length > 0 ? `, y ${rd.fallidasRecientes.length} ${rd.fallidasRecientes.length === 1 ? "falló" : "fallaron"} esta semana` : ""}.`
+      : "";
 
   return (
     <div className="min-h-svh bg-[var(--color-light)]">
@@ -109,7 +138,7 @@ export default function HubInterno() {
       <main className="mx-auto w-full max-w-[1120px] px-4 pb-24 pt-4 sm:px-10">
         <h1 className="mb-6 font-display text-[2.2rem] font-black leading-[1.08] tracking-tight text-[#101820] sm:text-[3rem]">Centro del negocio</h1>
         <div className="mb-10">
-          <AlliEscena escena="plan" mensaje={saludo} prioridad compacta />
+          <AlliEscena escena="plan" mensaje={`${saludo}${notaRedes}`} prioridad compacta />
         </div>
         {aviso && <p role="status" className="mb-6 rounded-[16px] border-2 border-allitron-orange/50 bg-allitron-orange/10 px-5 py-4 font-body text-[1rem] text-[#101820]">{aviso}</p>}
 
@@ -177,6 +206,43 @@ export default function HubInterno() {
                 </ul>
               ) : (
                 <p className="mt-4 font-body text-[1rem] text-secondary">No hay cobros pendientes. Todo al corriente.</p>
+              )}
+            </>
+          )}
+        </section>
+
+        <section className="mb-10" aria-label="Redes">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <h2 className="font-display text-[1.5rem] font-bold text-[#101820]">Redes</h2>
+            <Link href="/interno/redes" className="inline-flex min-h-[44px] items-center rounded-[14px] border-2 border-[#101820]/15 bg-white px-4 font-display text-[0.85rem] font-bold text-[#101820] hover:border-allitron-blue">Ver detalle</Link>
+          </div>
+          {rd === null ? (
+            <div className="flex justify-center py-6 text-secondary" role="status"><Loader2 className="h-6 w-6 animate-spin" /></div>
+          ) : rd === "sin_config" ? (
+            <p role="status" className="rounded-[16px] border-2 border-allitron-orange/50 bg-allitron-orange/10 px-5 py-4 font-body text-[1rem] text-[#101820]">Falta configurar <code>POSTIZ_URL</code> y <code>POSTIZ_API_KEY</code> en Vercel para ver Redes aquí.</p>
+          ) : rd === "error" ? (
+            <p role="status" className="rounded-[16px] border-2 border-allitron-orange/50 bg-allitron-orange/10 px-5 py-4 font-body text-[1rem] text-[#101820]">No pudimos leer Postiz ahora mismo. Entra a Redes para revisar.</p>
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {[
+                  { n: salenHoy, t: `Salen hoy · ${rd.hoy.publicadas} ya publicadas` },
+                  { n: rd.prox7, t: "Próximos 7 días" },
+                  { n: rd.fallidasRecientes.length, t: "Fallidas esta semana", alerta: rd.fallidasRecientes.length > 0 },
+                ].map((x) => (
+                  <div key={x.t} className="neu rounded-[22px] p-5">
+                    <p className={`font-display text-[2.6rem] font-black leading-none ${x.alerta ? "text-[#B4541B]" : "text-[#101820]"}`}>{x.n}</p>
+                    <p className="mt-2 font-body text-[1rem] text-secondary">{x.t}</p>
+                  </div>
+                ))}
+              </div>
+              {rd.alertas.length > 0 && (
+                <ul className="mt-4 space-y-2">
+                  {rd.alertas.slice(0, 4).map((a) => (
+                    <li key={a} className="rounded-[14px] border-2 border-allitron-orange/50 bg-allitron-orange/10 px-4 py-2.5 font-body text-[0.95rem] text-[#101820]">{a}</li>
+                  ))}
+                  {rd.alertas.length > 4 && <li className="font-body text-[0.9rem] text-secondary">Y {rd.alertas.length - 4} más en Redes.</li>}
+                </ul>
               )}
             </>
           )}
