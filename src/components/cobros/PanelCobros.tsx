@@ -25,7 +25,7 @@ export default function PanelCobros({ inicialId = null, inicialNuevo = false }: 
     try {
       const res = await fetch("/api/cobros/admin/datos", { cache: "no-store" });
       if (res.status === 401) {
-        router.replace("/interno/reuniones/acceso?next=/interno/cobros");
+        router.replace("/interno/login?next=/interno/cobros");
         return;
       }
       const j = await res.json();
@@ -59,14 +59,14 @@ export default function PanelCobros({ inicialId = null, inicialNuevo = false }: 
   }, [recargar]);
 
   useEffect(() => {
-    const alVencer = () => router.replace("/interno/reuniones/acceso?next=/interno/cobros");
+    const alVencer = () => router.replace("/interno/login?next=/interno/cobros");
     window.addEventListener("reuniones:sesion-vencida", alVencer);
     return () => window.removeEventListener("reuniones:sesion-vencida", alVencer);
   }, [router]);
 
   async function salir() {
-    await fetch("/api/reuniones/admin/auth", { method: "DELETE" });
-    router.replace("/interno/reuniones/acceso");
+    await fetch("/api/panel/auth", { method: "DELETE" });
+    router.replace("/interno/login");
   }
 
   if (error) {

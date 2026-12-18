@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // correr en una instancia distinta: la memoria del proceso no sirve).
 // "entregas_fallido": códigos equivocados en /entregas (misma tabla).
 
-export type TipoIntento = "reserva" | "login_fallido" | "entregas_fallido";
+export type TipoIntento = "reserva" | "login_fallido" | "entregas_fallido" | "panel_fallido";
 
 export async function intentosRecientes(
   db: SupabaseClient,

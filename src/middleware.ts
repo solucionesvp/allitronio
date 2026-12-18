@@ -22,27 +22,49 @@ const ENTREGAS_PROTECTED: { prefix: string; scope: EntregasScope }[] = [
   { prefix: "/entregas/ibs", scope: "entregas_ibs" },
 ];
 
-// ── /interno/finanzas — control financiero (no público, no indexado) ──────
-// La cookie "finanzas_session" guarda "<rol>:<persona>" FIRMADO (cookieFirmada).
-// admin puede cargar/editar/eliminar movimientos,
-// viewer (Miki) solo puede consultar. La restricción de escritura real se
-// aplica otra vez en cada API route — el middleware solo decide quién entra.
-const FINANZAS_ROLES = new Set(["admin", "viewer"]);
+// ── Panel interno (/interno) ─────────────────────────────────────────────
+// Un solo inicio de sesión: correo + contraseña + código de app autenticadora
+// (/interno/login → /api/panel/auth). Al entrar se emiten dos cookies
+// FIRMADAS: la del panel (Inicio, Agenda, Cobros) y la de Finanzas.
+// En producción vive en PANEL_HOST (panel.allitron.io): ahí "/" es el panel,
+// y /interno en allitron.io redirige al subdominio. Sin PANEL_HOST (local o
+// vistas previas de Vercel) funciona igual en /interno del mismo dominio.
+
+const SITIO_PUBLICO = "https://www.allitron.io";
+
+function aLogin(req: NextRequest, destino: string) {
+  const url = req.nextUrl.clone();
+  url.pathname = "/interno/login";
+  url.search = "";
+  if (destino !== "/interno") url.searchParams.set("next", destino);
+  return NextResponse.redirect(url);
+}
 
 export async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+  const { pathname, search } = req.nextUrl;
+  const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  const panelHost = (process.env.PANEL_HOST ?? "").toLowerCase();
+  const enPanel = Boolean(panelHost) && host === panelHost;
 
-  if (pathname.startsWith("/entregas/acceso")) {
-    return NextResponse.next();
+  // ── Subdominio del panel: solo sirve el panel ───────────────────────────
+  let ruta = pathname;
+  if (enPanel) {
+    if (pathname === "/") ruta = "/interno";
+    else if (pathname === "/login") ruta = "/interno/login";
+    else if (!pathname.startsWith("/interno")) return NextResponse.redirect(`${SITIO_PUBLICO}${pathname}${search}`);
+  } else if (panelHost && (host === "allitron.io" || host === "www.allitron.io") && pathname.startsWith("/interno")) {
+    return NextResponse.redirect(`https://${panelHost}${pathname}${search}`);
   }
-  if (pathname.startsWith("/interno/finanzas/acceso")) {
-    return NextResponse.next();
-  }
-  if (pathname.startsWith("/interno/reuniones/acceso")) {
-    return NextResponse.next();
-  }
+  const reescribir = () => {
+    if (ruta === pathname) return NextResponse.next();
+    const url = req.nextUrl.clone();
+    url.pathname = ruta;
+    return NextResponse.rewrite(url);
+  };
 
-  const entregasMatch = ENTREGAS_PROTECTED.find((p) => pathname.startsWith(p.prefix));
+  // ── Entregas de clientes: siguen con su código por entrega ──────────────
+  if (ruta.startsWith("/entregas/acceso")) return NextResponse.next();
+  const entregasMatch = ENTREGAS_PROTECTED.find((p) => ruta.startsWith(p.prefix));
   if (entregasMatch) {
     // Cookie firmada: un "ok" escrito a mano ya no abre la entrega.
     const authed = (await verificarValor(`entregas:${entregasMatch.scope}`, req.cookies.get(entregasMatch.scope)?.value)) === "ok";
@@ -51,39 +73,32 @@ export async function middleware(req: NextRequest) {
     const url = req.nextUrl.clone();
     url.pathname = "/entregas/acceso";
     url.search = "";
-    url.searchParams.set("next", pathname);
+    url.searchParams.set("next", ruta);
     url.searchParams.set("scope", entregasMatch.scope);
     return NextResponse.redirect(url);
   }
 
-  // ── /interno/reuniones — agenda del equipo. A diferencia de las cookies de
-  // arriba (valor fijo), esta sesión va FIRMADA (HMAC): no se puede fabricar.
-  if (pathname === "/interno" || pathname === "/interno/" || pathname.startsWith("/interno/reuniones") || pathname.startsWith("/interno/cobros")) {
-    const persona = await verificarSesion(req.cookies.get(COOKIE_SESION)?.value);
-    if (persona) return NextResponse.next();
+  if (!ruta.startsWith("/interno")) return NextResponse.next();
 
-    const url = req.nextUrl.clone();
-    url.pathname = "/interno/reuniones/acceso";
-    url.search = "";
-    url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+  if (ruta.startsWith("/interno/login")) return reescribir();
+  // Pantallas de código antiguas → el login nuevo.
+  if (ruta.startsWith("/interno/reuniones/acceso") || ruta.startsWith("/interno/finanzas/acceso")) {
+    return aLogin(req, req.nextUrl.searchParams.get("next") ?? "/interno");
   }
 
-  if (pathname.startsWith("/interno/finanzas")) {
-    // Cookie firmada "<rol>:<persona>": un "admin" escrito a mano ya no entra.
+  const persona = await verificarSesion(req.cookies.get(COOKIE_SESION)?.value);
+  if (!persona) return aLogin(req, ruta);
+
+  if (ruta.startsWith("/interno/finanzas")) {
     const sesion = await leerSesionFinanzas(req.cookies.get(FINANZAS_COOKIE)?.value);
-    if (sesion && FINANZAS_ROLES.has(sesion.role)) return NextResponse.next();
-
-    const url = req.nextUrl.clone();
-    url.pathname = "/interno/finanzas/acceso";
-    url.search = "";
-    url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+    if (!sesion || sesion.role !== "admin") return aLogin(req, ruta);
   }
 
-  return NextResponse.next();
+  return reescribir();
 }
 
+// Todas las páginas (para poder atender el subdominio del panel), excepto
+// las API y los archivos estáticos.
 export const config = {
-  matcher: ["/entregas/:path*", "/interno/:path*"],
+  matcher: ["/((?!api/|_next/|.*\\..*).*)"],
 };
