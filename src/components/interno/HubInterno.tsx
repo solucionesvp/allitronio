@@ -39,7 +39,7 @@ const MODULOS: { id: string; titulo: string; texto: string; href?: string; exter
   { id: "reuniones", titulo: "Reuniones", texto: "Agenda, nuevas reuniones, productos, horarios y bloqueos.", href: "/interno/reuniones", icono: <CalendarDays className="h-7 w-7" /> },
   { id: "cobros", titulo: "Cobros", texto: "Comprobantes, abonos y saldos de cada cliente, ligados a sus citas.", href: "/interno/cobros", icono: <Wallet className="h-7 w-7" /> },
   { id: "finanzas", titulo: "Finanzas", texto: "Control financiero del negocio.", href: "/interno/finanzas", icono: <Landmark className="h-7 w-7" /> },
-  { id: "redes", titulo: "Redes · Postiz", texto: "Programación de publicaciones de todos los clientes en Facebook, Instagram y más.", href: "https://postiz.allitron.io", externo: true, icono: <Megaphone className="h-7 w-7" />, nota: "Servidor propio · acceso aparte" },
+  { id: "redes", titulo: "Redes · Postiz", texto: "Programación de publicaciones de todos los clientes en Facebook, Instagram y más.", href: "https://postiz.allitron.io/auth/login", externo: true, icono: <Megaphone className="h-7 w-7" />, nota: "Servidor propio · acceso aparte" },
   { id: "newsletter", titulo: "Newsletter", texto: "Correos a clientes y seguimiento.", icono: <Mail className="h-7 w-7" />, nota: "Próximamente" },
 ];
 
